@@ -208,16 +208,16 @@ viewBall ball =
         []
 
 
-toSvgCoordinates : RawOffset -> Position
-toSvgCoordinates offset =
-    { x = offset.offsetX - canvasHalfWidth
-    , y = offset.offsetY - canvasHalfHeight
+toSvgCoordinates : Float -> Float -> Position
+toSvgCoordinates offsetX offsetY =
+    { x = offsetX - canvasHalfWidth
+    , y = offsetY - canvasHalfHeight
     }
 
 
 offsetXYToSvgCoordinateDecoder : Decoder Position
 offsetXYToSvgCoordinateDecoder =
-    Decode.map2 (\offsetX offsetY -> toSvgCoordinates { offsetX = offsetX, offsetY = offsetY })
+    Decode.map2 toSvgCoordinates
         (Decode.field "offsetX" Decode.float)
         (Decode.field "offsetY" Decode.float)
 
