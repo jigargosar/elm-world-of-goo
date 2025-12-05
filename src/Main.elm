@@ -40,6 +40,13 @@ ballRadius =
     30
 
 
+canvasViewBox : String
+canvasViewBox =
+    [ -canvasHalfWidth, -canvasHalfHeight, canvasWidth, canvasHeight ]
+        |> List.map String.fromFloat
+        |> String.join " "
+
+
 
 -- TYPES
 
@@ -163,15 +170,7 @@ view model =
         [ svg
             ([ SvgAttr.width (String.fromFloat canvasWidth)
              , SvgAttr.height (String.fromFloat canvasHeight)
-             , SvgAttr.viewBox
-                (String.fromFloat -canvasHalfWidth
-                    ++ " "
-                    ++ String.fromFloat -canvasHalfHeight
-                    ++ " "
-                    ++ String.fromFloat canvasWidth
-                    ++ " "
-                    ++ String.fromFloat canvasHeight
-                )
+             , SvgAttr.viewBox canvasViewBox
              , SvgAttr.class "border border-gray-700 bg-gray-800"
              ]
                 ++ (case model.draggingBall of
