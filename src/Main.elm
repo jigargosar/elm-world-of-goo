@@ -5,9 +5,43 @@ import Browser.Events
 import Html exposing (Html, div)
 import Html.Attributes exposing (class)
 import Json.Decode as Decode
+import List.Extra
 import Svg exposing (Svg, circle, svg)
 import Svg.Attributes as SvgAttr
 import Svg.Events
+
+
+
+-- CONSTANTS
+
+
+canvasWidth : Float
+canvasWidth =
+    800
+
+
+canvasHeight : Float
+canvasHeight =
+    600
+
+
+canvasHalfWidth : Float
+canvasHalfWidth =
+    400
+
+
+canvasHalfHeight : Float
+canvasHalfHeight =
+    300
+
+
+ballRadius : Float
+ballRadius =
+    30
+
+
+
+-- TYPES
 
 
 type alias Flags =
@@ -71,23 +105,18 @@ update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
         MouseDown ballId clickPos ->
-            let
-                maybeBall =
-                    model.balls
-                        |> List.filter (\b -> b.id == ballId)
-                        |> List.head
-
-                offset =
-                    case maybeBall of
-                        Just ball ->
+            case List.Extra.find (\b -> b.id == ballId) model.balls of
+                Just ball ->
+                    let
+                        offset =
                             { x = clickPos.x - ball.position.x
                             , y = clickPos.y - ball.position.y
                             }
+                    in
+                    ( { model | draggingBall = Just ballId, dragOffset = offset }, Cmd.none )
 
-                        Nothing ->
-                            { x = 0, y = 0 }
-            in
-            ( { model | draggingBall = Just ballId, dragOffset = offset }, Cmd.none )
+                Nothing ->
+                    ( model, Cmd.none )
 
         MouseMove mousePos ->
             case model.draggingBall of
@@ -132,9 +161,17 @@ view : Model -> Html Msg
 view model =
     div [ class "w-full h-screen flex items-center justify-center" ]
         [ svg
-            ([ SvgAttr.width "800"
-             , SvgAttr.height "600"
-             , SvgAttr.viewBox "-400 -300 800 600"
+            ([ SvgAttr.width (String.fromFloat canvasWidth)
+             , SvgAttr.height (String.fromFloat canvasHeight)
+             , SvgAttr.viewBox
+                (String.fromFloat -canvasHalfWidth
+                    ++ " "
+                    ++ String.fromFloat -canvasHalfHeight
+                    ++ " "
+                    ++ String.fromFloat canvasWidth
+                    ++ " "
+                    ++ String.fromFloat canvasHeight
+                )
              , SvgAttr.class "border border-gray-700 bg-gray-800"
              ]
                 ++ (case model.draggingBall of
@@ -154,7 +191,7 @@ viewBall ball =
     circle
         [ SvgAttr.cx (String.fromFloat ball.position.x)
         , SvgAttr.cy (String.fromFloat ball.position.y)
-        , SvgAttr.r "30"
+        , SvgAttr.r (String.fromFloat ballRadius)
         , SvgAttr.fill "#60a5fa"
         , SvgAttr.stroke "#3b82f6"
         , SvgAttr.strokeWidth "2"
@@ -164,14 +201,22 @@ viewBall ball =
         []
 
 
+
+-- HELPERS
+
+
+toSvgCoordinates : Float -> Float -> Position
+toSvgCoordinates offsetX offsetY =
+    { x = offsetX - canvasHalfWidth
+    , y = offsetY - canvasHalfHeight
+    }
+
+
 mouseDownDecoder : BallId -> Decode.Decoder Msg
 mouseDownDecoder ballId =
     Decode.map2
         (\offsetX offsetY ->
-            MouseDown ballId
-                { x = offsetX - 400
-                , y = offsetY - 300
-                }
+            MouseDown ballId (toSvgCoordinates offsetX offsetY)
         )
         (Decode.field "offsetX" Decode.float)
         (Decode.field "offsetY" Decode.float)
@@ -181,10 +226,7 @@ mouseMoveDecoder : Decode.Decoder Msg
 mouseMoveDecoder =
     Decode.map2
         (\offsetX offsetY ->
-            MouseMove
-                { x = offsetX - 400
-                , y = offsetY - 300
-                }
+            MouseMove (toSvgCoordinates offsetX offsetY)
         )
         (Decode.field "offsetX" Decode.float)
         (Decode.field "offsetY" Decode.float)
