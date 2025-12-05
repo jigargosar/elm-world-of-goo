@@ -7,8 +7,8 @@ import Html.Attributes exposing (class)
 import Html.Events
 import Json.Decode as Decode exposing (Decoder)
 import List.Extra
-import Svg exposing (Attribute, Svg, circle, svg)
-import Svg.Attributes as SvgAttr
+import Svg exposing (Attribute, Svg)
+import Svg.Attributes as SA
 
 
 
@@ -181,11 +181,11 @@ subscriptions model =
 view : Model -> Html Msg
 view model =
     div [ class "w-full h-screen flex items-center justify-center" ]
-        [ svg
-            ([ SvgAttr.width (String.fromFloat canvasWidth)
-             , SvgAttr.height (String.fromFloat canvasHeight)
-             , SvgAttr.viewBox canvasViewBox
-             , SvgAttr.class "border border-gray-700 bg-gray-800"
+        [ Svg.svg
+            ([ SA.width (String.fromFloat canvasWidth)
+             , SA.height (String.fromFloat canvasHeight)
+             , SA.viewBox canvasViewBox
+             , SA.class "border border-gray-700 bg-gray-800"
              ]
                 ++ (case model.draggingBall of
                         Just _ ->
@@ -201,14 +201,14 @@ view model =
 
 viewBall : Ball -> Svg Msg
 viewBall ball =
-    circle
-        [ SvgAttr.cx (String.fromFloat ball.position.x)
-        , SvgAttr.cy (String.fromFloat ball.position.y)
-        , SvgAttr.r (String.fromFloat ballRadius)
-        , SvgAttr.fill "#60a5fa"
-        , SvgAttr.stroke "#3b82f6"
-        , SvgAttr.strokeWidth "2"
-        , SvgAttr.class "cursor-pointer"
+    Svg.circle
+        [ SA.cx (String.fromFloat ball.position.x)
+        , SA.cy (String.fromFloat ball.position.y)
+        , SA.r (String.fromFloat ballRadius)
+        , SA.fill "#60a5fa"
+        , SA.stroke "#3b82f6"
+        , SA.strokeWidth "2"
+        , SA.class "cursor-pointer"
         , onMouseDown (Decode.map (MouseDown ball.id) offsetDecoder)
         ]
         []
