@@ -61,6 +61,12 @@ type alias Position =
     }
 
 
+type alias RawOffset =
+    { offsetX : Float
+    , offsetY : Float
+    }
+
+
 type alias BallId =
     Int
 
@@ -89,8 +95,8 @@ updateBallById id fn balls =
 
 
 type Msg
-    = MouseDown BallId Position
-    | MouseMove Position
+    = MouseDown BallId RawOffset
+    | MouseMove RawOffset
     | MouseUp
 
 
@@ -121,10 +127,13 @@ init _ =
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
-        MouseDown ballId clickPos ->
+        MouseDown ballId rawOffset ->
             case List.Extra.find (\b -> b.id == ballId) model.balls of
                 Just ball ->
                     let
+                        clickPos =
+                            toSvgCoordinates rawOffset
+
                         offset =
                             { x = clickPos.x - ball.position.x
                             , y = clickPos.y - ball.position.y
@@ -135,10 +144,13 @@ update msg model =
                 Nothing ->
                     ( model, Cmd.none )
 
-        MouseMove mousePos ->
+        MouseMove rawOffset ->
             case model.draggingBall of
                 Just ballId ->
                     let
+                        mousePos =
+                            toSvgCoordinates rawOffset
+
                         newPosition =
                             { x = mousePos.x - model.dragOffset.x
                             , y = mousePos.y - model.dragOffset.y
@@ -202,11 +214,18 @@ viewBall ball =
         []
 
 
-toSvgCoordinates : Float -> Float -> Position
-toSvgCoordinates offsetX offsetY =
-    { x = offsetX - canvasHalfWidth
-    , y = offsetY - canvasHalfHeight
+toSvgCoordinates : RawOffset -> Position
+toSvgCoordinates offset =
+    { x = offset.offsetX - canvasHalfWidth
+    , y = offset.offsetY - canvasHalfHeight
     }
+
+
+offsetDecoder : Decoder RawOffset
+offsetDecoder =
+    Decode.map2 RawOffset
+        (Decode.field "offsetX" Decode.float)
+        (Decode.field "offsetY" Decode.float)
 
 
 onMouseDown : Decoder msg -> Attribute msg
@@ -217,10 +236,3 @@ onMouseDown decoder =
 onMouseMove : Decoder msg -> Attribute msg
 onMouseMove decoder =
     Html.Events.on "mousemove" decoder
-
-
-offsetDecoder : Decoder Position
-offsetDecoder =
-    Decode.map2 toSvgCoordinates
-        (Decode.field "offsetX" Decode.float)
-        (Decode.field "offsetY" Decode.float)
