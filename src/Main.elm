@@ -5,7 +5,7 @@ import Browser.Events
 import Html exposing (Attribute, Html, div)
 import Html.Attributes exposing (class)
 import Html.Events
-import Json.Decode as Decode
+import Json.Decode as Decode exposing (Decoder)
 import List.Extra
 import Svg exposing (Attribute, Svg, circle, svg)
 import Svg.Attributes as SvgAttr
@@ -213,28 +213,28 @@ toSvgCoordinates offsetX offsetY =
     }
 
 
-onMouseDown : Decode.Decoder msg -> Attribute msg
+onMouseDown : Decoder msg -> Attribute msg
 onMouseDown decoder =
     Html.Events.on "mousedown" decoder
 
 
-onMouseMove : Decode.Decoder msg -> Attribute msg
+onMouseMove : Decoder msg -> Attribute msg
 onMouseMove decoder =
     Html.Events.on "mousemove" decoder
 
 
-offsetDecoder : Decode.Decoder Position
+offsetDecoder : Decoder Position
 offsetDecoder =
     Decode.map2 toSvgCoordinates
         (Decode.field "offsetX" Decode.float)
         (Decode.field "offsetY" Decode.float)
 
 
-mouseDownDecoder : BallId -> Decode.Decoder Msg
+mouseDownDecoder : BallId -> Decoder Msg
 mouseDownDecoder ballId =
     Decode.map (MouseDown ballId) offsetDecoder
 
 
-mouseMoveDecoder : Decode.Decoder Msg
+mouseMoveDecoder : Decoder Msg
 mouseMoveDecoder =
     Decode.map MouseMove offsetDecoder
