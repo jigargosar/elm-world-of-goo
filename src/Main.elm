@@ -4,11 +4,11 @@ import Browser
 import Browser.Events
 import Html exposing (Html, div)
 import Html.Attributes exposing (class)
+import Html.Events
 import Json.Decode as Decode
 import List.Extra
 import Svg exposing (Svg, circle, svg)
 import Svg.Attributes as SvgAttr
-import Svg.Events
 
 
 
@@ -177,7 +177,7 @@ view model =
              ]
                 ++ (case model.draggingBall of
                         Just _ ->
-                            [ Svg.Events.on "mousemove" mouseMoveDecoder ]
+                            [ onMouseMove mouseMoveDecoder ]
 
                         Nothing ->
                             []
@@ -197,7 +197,7 @@ viewBall ball =
         , SvgAttr.stroke "#3b82f6"
         , SvgAttr.strokeWidth "2"
         , SvgAttr.class "cursor-pointer"
-        , Svg.Events.on "mousedown" (mouseDownDecoder ball.id)
+        , onMouseDown (mouseDownDecoder ball.id)
         ]
         []
 
@@ -211,6 +211,16 @@ toSvgCoordinates offsetX offsetY =
     { x = offsetX - canvasHalfWidth
     , y = offsetY - canvasHalfHeight
     }
+
+
+onMouseDown : Decode.Decoder msg -> Svg.Attribute msg
+onMouseDown decoder =
+    Html.Events.on "mousedown" decoder
+
+
+onMouseMove : Decode.Decoder msg -> Svg.Attribute msg
+onMouseMove decoder =
+    Html.Events.on "mousemove" decoder
 
 
 offsetDecoder : Decode.Decoder Position
