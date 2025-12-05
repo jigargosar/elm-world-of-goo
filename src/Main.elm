@@ -2,12 +2,12 @@ module Main exposing (main)
 
 import Browser
 import Browser.Events
-import Html exposing (Html, div)
+import Html exposing (Attribute, Html, div)
 import Html.Attributes exposing (class)
 import Html.Events
 import Json.Decode as Decode
 import List.Extra
-import Svg exposing (Svg, circle, svg)
+import Svg exposing (Attribute, Svg, circle, svg)
 import Svg.Attributes as SvgAttr
 
 
@@ -213,12 +213,12 @@ toSvgCoordinates offsetX offsetY =
     }
 
 
-onMouseDown : Decode.Decoder msg -> Svg.Attribute msg
+onMouseDown : Decode.Decoder msg -> Attribute msg
 onMouseDown decoder =
     Html.Events.on "mousedown" decoder
 
 
-onMouseMove : Decode.Decoder msg -> Svg.Attribute msg
+onMouseMove : Decode.Decoder msg -> Attribute msg
 onMouseMove decoder =
     Html.Events.on "mousemove" decoder
 
