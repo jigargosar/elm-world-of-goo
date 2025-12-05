@@ -1,0 +1,21 @@
+{
+  "name": "elm-world-of-goo",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "dev": "parcel --no-cache src/index.html",
+    "build": "parcel build src/index.html"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "packageManager": "pnpm@10.18.0",
+  "devDependencies": {
+    "@parcel/transformer-elm": "^2.16.1",
+    "@tailwindcss/postcss": "^4.1.17",
+    "elm": "0.19.1-6",
+    "parcel": "^2.16.1",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^4.1.17"
+  }
+}
