@@ -180,19 +180,17 @@ view : Model -> Html Msg
 view model =
     div [ class "w-full h-screen flex items-center justify-center" ]
         [ Svg.svg
-            ([ SA.width (String.fromFloat canvasWidth)
-             , SA.height (String.fromFloat canvasHeight)
-             , SA.viewBox canvasViewBox
-             , SA.class "border border-gray-700 bg-gray-800"
-             ]
-                ++ (case model.draggingState of
-                        Just _ ->
-                            [ onMouseMove (Decode.map MouseMove offsetXYToSvgCoordinateDecoder) ]
+            [ SA.width (String.fromFloat canvasWidth)
+            , SA.height (String.fromFloat canvasHeight)
+            , SA.viewBox canvasViewBox
+            , SA.class "border border-gray-700 bg-gray-800"
+            , case model.draggingState of
+                  Just _ ->
+                      onMouseMove (Decode.map MouseMove offsetXYToSvgCoordinateDecoder)
 
-                        Nothing ->
-                            []
-                   )
-            )
+                  Nothing ->
+                      noAttr
+            ]
             (List.map viewBall model.balls)
         ]
 
@@ -234,3 +232,8 @@ onMouseDown decoder =
 onMouseMove : Decoder msg -> Attribute msg
 onMouseMove decoder =
     Html.Events.on "mousemove" decoder
+
+
+noAttr : Attribute msg
+noAttr =
+    class ""
