@@ -212,21 +212,18 @@ toSvgCoordinates offsetX offsetY =
     }
 
 
-mouseDownDecoder : BallId -> Decode.Decoder Msg
-mouseDownDecoder ballId =
-    Decode.map2
-        (\offsetX offsetY ->
-            MouseDown ballId (toSvgCoordinates offsetX offsetY)
-        )
+offsetDecoder : Decode.Decoder Position
+offsetDecoder =
+    Decode.map2 toSvgCoordinates
         (Decode.field "offsetX" Decode.float)
         (Decode.field "offsetY" Decode.float)
+
+
+mouseDownDecoder : BallId -> Decode.Decoder Msg
+mouseDownDecoder ballId =
+    Decode.map (MouseDown ballId) offsetDecoder
 
 
 mouseMoveDecoder : Decode.Decoder Msg
 mouseMoveDecoder =
-    Decode.map2
-        (\offsetX offsetY ->
-            MouseMove (toSvgCoordinates offsetX offsetY)
-        )
-        (Decode.field "offsetX" Decode.float)
-        (Decode.field "offsetY" Decode.float)
+    Decode.map MouseMove offsetDecoder
