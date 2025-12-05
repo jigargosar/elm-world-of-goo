@@ -71,11 +71,21 @@ type alias Ball =
     }
 
 
+setBallPosition : Position -> Ball -> Ball
+setBallPosition position ball =
+    { ball | position = position }
+
+
 type alias Model =
     { balls : List Ball
     , draggingBall : Maybe BallId
     , dragOffset : Position
     }
+
+
+updateBallById : BallId -> (Ball -> Ball) -> List Ball -> List Ball
+updateBallById id fn balls =
+    List.Extra.updateIf (\ball -> ball.id == id) fn balls
 
 
 type Msg
@@ -201,16 +211,6 @@ toSvgCoordinates offsetX offsetY =
     { x = offsetX - canvasHalfWidth
     , y = offsetY - canvasHalfHeight
     }
-
-
-updateBallById : BallId -> (Ball -> Ball) -> List Ball -> List Ball
-updateBallById id fn balls =
-    List.Extra.updateIf (\ball -> ball.id == id) fn balls
-
-
-setBallPosition : Position -> Ball -> Ball
-setBallPosition position ball =
-    { ball | position = position }
 
 
 offsetDecoder : Decode.Decoder Position
