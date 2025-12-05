@@ -20,15 +20,25 @@ type alias Position =
     }
 
 
+type alias BallId =
+    Int
+
+
+type alias Ball =
+    { id : BallId
+    , position : Position
+    }
+
+
 type alias Model =
-    { ballPosition : Position
-    , isDragging : Bool
+    { balls : List Ball
+    , draggingBall : Maybe BallId
     , dragOffset : Position
     }
 
 
 type Msg
-    = MouseDown Position
+    = MouseDown BallId Position
     | MouseMove Position
     | MouseUp
 
@@ -45,8 +55,12 @@ main =
 
 init : Flags -> ( Model, Cmd Msg )
 init _ =
-    ( { ballPosition = { x = 0, y = 0 }
-      , isDragging = False
+    ( { balls =
+            [ { id = 1, position = { x = -100, y = -100 } }
+            , { id = 2, position = { x = 100, y = -100 } }
+            , { id = 3, position = { x = 0, y = 100 } }
+            ]
+      , draggingBall = Nothing
       , dragOffset = { x = 0, y = 0 }
       }
     , Cmd.none
@@ -56,90 +70,121 @@ init _ =
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
-        MouseDown clickPos ->
+        MouseDown ballId clickPos ->
             let
+                maybeBall =
+                    model.balls
+                        |> List.filter (\b -> b.id == ballId)
+                        |> List.head
+
                 offset =
-                    { x = clickPos.x - model.ballPosition.x
-                    , y = clickPos.y - model.ballPosition.y
-                    }
+                    case maybeBall of
+                        Just ball ->
+                            { x = clickPos.x - ball.position.x
+                            , y = clickPos.y - ball.position.y
+                            }
+
+                        Nothing ->
+                            { x = 0, y = 0 }
             in
-            ( { model | isDragging = True, dragOffset = offset }, Cmd.none )
+            ( { model | draggingBall = Just ballId, dragOffset = offset }, Cmd.none )
 
         MouseMove mousePos ->
-            if model.isDragging then
-                let
-                    newPosition =
-                        { x = mousePos.x - model.dragOffset.x
-                        , y = mousePos.y - model.dragOffset.y
-                        }
-                in
-                ( { model | ballPosition = newPosition }, Cmd.none )
+            case model.draggingBall of
+                Just ballId ->
+                    let
+                        newPosition =
+                            { x = mousePos.x - model.dragOffset.x
+                            , y = mousePos.y - model.dragOffset.y
+                            }
 
-            else
-                ( model, Cmd.none )
+                        updatedBalls =
+                            model.balls
+                                |> List.map
+                                    (\ball ->
+                                        if ball.id == ballId then
+                                            { ball | position = newPosition }
+
+                                        else
+                                            ball
+                                    )
+                    in
+                    ( { model | balls = updatedBalls }, Cmd.none )
+
+                Nothing ->
+                    ( model, Cmd.none )
 
         MouseUp ->
-            ( { model | isDragging = False }, Cmd.none )
+            ( { model | draggingBall = Nothing }, Cmd.none )
 
 
 subscriptions : Model -> Sub Msg
 subscriptions model =
-    if model.isDragging then
-        Sub.batch
-            [ Browser.Events.onMouseMove (svgCoordinateDecoder 800 600)
-            , Browser.Events.onMouseUp (Decode.succeed MouseUp)
-            ]
+    case model.draggingBall of
+        Just _ ->
+            Browser.Events.onMouseUp (Decode.succeed MouseUp)
 
-    else
-        Sub.none
+        Nothing ->
+            Sub.none
 
 
 view : Model -> Html Msg
 view model =
     div [ class "w-full h-screen flex items-center justify-center" ]
         [ svg
-            [ SvgAttr.width "800"
-            , SvgAttr.height "600"
-            , SvgAttr.viewBox "-400 -300 800 600"
-            , SvgAttr.class "border border-gray-700 bg-gray-800"
-            ]
-            [ viewBall model.ballPosition
-            ]
+            ([ SvgAttr.width "800"
+             , SvgAttr.height "600"
+             , SvgAttr.viewBox "-400 -300 800 600"
+             , SvgAttr.class "border border-gray-700 bg-gray-800"
+             ]
+                ++ (case model.draggingBall of
+                        Just _ ->
+                            [ Svg.Events.on "mousemove" mouseMoveDecoder ]
+
+                        Nothing ->
+                            []
+                   )
+            )
+            (List.map viewBall model.balls)
         ]
 
 
-viewBall : Position -> Svg Msg
-viewBall pos =
+viewBall : Ball -> Svg Msg
+viewBall ball =
     circle
-        [ SvgAttr.cx (String.fromFloat pos.x)
-        , SvgAttr.cy (String.fromFloat pos.y)
+        [ SvgAttr.cx (String.fromFloat ball.position.x)
+        , SvgAttr.cy (String.fromFloat ball.position.y)
         , SvgAttr.r "30"
         , SvgAttr.fill "#60a5fa"
         , SvgAttr.stroke "#3b82f6"
         , SvgAttr.strokeWidth "2"
         , SvgAttr.class "cursor-pointer"
-        , Svg.Events.on "mousedown" (svgCoordinateDecoder 800 600)
+        , Svg.Events.on "mousedown" (mouseDownDecoder ball.id)
         ]
         []
 
 
-svgCoordinateDecoder : Float -> Float -> Decode.Decoder Msg
-svgCoordinateDecoder width height =
-    Decode.map3
-        (\eventType offsetX offsetY ->
-            let
-                svgX =
-                    offsetX - (width / 2)
-
-                svgY =
-                    offsetY - (height / 2)
-            in
-            if eventType == "mousedown" then
-                MouseDown { x = svgX, y = svgY }
-
-            else
-                MouseMove { x = svgX, y = svgY }
+mouseDownDecoder : BallId -> Decode.Decoder Msg
+mouseDownDecoder ballId =
+    Decode.map2
+        (\offsetX offsetY ->
+            MouseDown ballId
+                { x = offsetX - 400
+                , y = offsetY - 300
+                }
         )
-        (Decode.field "type" Decode.string)
+        (Decode.field "offsetX" Decode.float)
+        (Decode.field "offsetY" Decode.float)
+
+
+mouseMoveDecoder : Decode.Decoder Msg
+mouseMoveDecoder =
+    Decode.map2
+        (\offsetX offsetY ->
+            MouseMove
+                { x = offsetX - 400
+                , y = offsetY - 300
+                }
+        )
         (Decode.field "offsetX" Decode.float)
         (Decode.field "offsetY" Decode.float)
