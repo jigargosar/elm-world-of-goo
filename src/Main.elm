@@ -82,10 +82,15 @@ setBallPosition position ball =
     { ball | position = position }
 
 
+type alias DraggingState =
+    { ballId : BallId
+    , dragOffset : Position
+    }
+
+
 type alias Model =
     { balls : List Ball
-    , draggingBall : Maybe BallId
-    , dragOffset : Position
+    , draggingState : Maybe DraggingState
     }
 
 
@@ -117,8 +122,7 @@ init _ =
             , { id = 2, position = { x = 100, y = -100 } }
             , { id = 3, position = { x = 0, y = 100 } }
             ]
-      , draggingBall = Nothing
-      , dragOffset = { x = 0, y = 0 }
+      , draggingState = Nothing
       }
     , Cmd.none
     )
@@ -136,18 +140,18 @@ update msg model =
                             , y = clickPos.y - ball.position.y
                             }
                     in
-                    ( { model | draggingBall = Just ballId, dragOffset = offset }, Cmd.none )
+                    ( { model | draggingState = Just { ballId = ballId, dragOffset = offset } }, Cmd.none )
 
                 Nothing ->
                     ( model, Cmd.none )
 
         MouseMove mousePos ->
-            case model.draggingBall of
-                Just ballId ->
+            case model.draggingState of
+                Just { ballId, dragOffset } ->
                     let
                         newPosition =
-                            { x = mousePos.x - model.dragOffset.x
-                            , y = mousePos.y - model.dragOffset.y
+                            { x = mousePos.x - dragOffset.x
+                            , y = mousePos.y - dragOffset.y
                             }
 
                         updatedBalls =
@@ -159,12 +163,12 @@ update msg model =
                     ( model, Cmd.none )
 
         MouseUp ->
-            ( { model | draggingBall = Nothing }, Cmd.none )
+            ( { model | draggingState = Nothing }, Cmd.none )
 
 
 subscriptions : Model -> Sub Msg
 subscriptions model =
-    case model.draggingBall of
+    case model.draggingState of
         Just _ ->
             Browser.Events.onMouseUp (Decode.succeed MouseUp)
 
@@ -181,7 +185,7 @@ view model =
              , SA.viewBox canvasViewBox
              , SA.class "border border-gray-700 bg-gray-800"
              ]
-                ++ (case model.draggingBall of
+                ++ (case model.draggingState of
                         Just _ ->
                             [ onMouseMove (Decode.map MouseMove offsetXYToSvgCoordinateDecoder) ]
 
