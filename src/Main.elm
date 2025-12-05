@@ -135,15 +135,7 @@ update msg model =
                             }
 
                         updatedBalls =
-                            model.balls
-                                |> List.map
-                                    (\ball ->
-                                        if ball.id == ballId then
-                                            { ball | position = newPosition }
-
-                                        else
-                                            ball
-                                    )
+                            updateBallById ballId (setBallPosition newPosition) model.balls
                     in
                     ( { model | balls = updatedBalls }, Cmd.none )
 
@@ -209,6 +201,16 @@ toSvgCoordinates offsetX offsetY =
     { x = offsetX - canvasHalfWidth
     , y = offsetY - canvasHalfHeight
     }
+
+
+updateBallById : BallId -> (Ball -> Ball) -> List Ball -> List Ball
+updateBallById id fn balls =
+    List.Extra.updateIf (\ball -> ball.id == id) fn balls
+
+
+setBallPosition : Position -> Ball -> Ball
+setBallPosition position ball =
+    { ball | position = position }
 
 
 offsetDecoder : Decode.Decoder Position
