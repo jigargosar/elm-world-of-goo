@@ -177,7 +177,7 @@ view model =
              ]
                 ++ (case model.draggingBall of
                         Just _ ->
-                            [ onMouseMove mouseMoveDecoder ]
+                            [ onMouseMove (Decode.map MouseMove offsetDecoder) ]
 
                         Nothing ->
                             []
@@ -197,13 +197,9 @@ viewBall ball =
         , SvgAttr.stroke "#3b82f6"
         , SvgAttr.strokeWidth "2"
         , SvgAttr.class "cursor-pointer"
-        , onMouseDown (mouseDownDecoder ball.id)
+        , onMouseDown (Decode.map (MouseDown ball.id) offsetDecoder)
         ]
         []
-
-
-
--- HELPERS
 
 
 toSvgCoordinates : Float -> Float -> Position
@@ -228,13 +224,3 @@ offsetDecoder =
     Decode.map2 toSvgCoordinates
         (Decode.field "offsetX" Decode.float)
         (Decode.field "offsetY" Decode.float)
-
-
-mouseDownDecoder : BallId -> Decoder Msg
-mouseDownDecoder ballId =
-    Decode.map (MouseDown ballId) offsetDecoder
-
-
-mouseMoveDecoder : Decoder Msg
-mouseMoveDecoder =
-    Decode.map MouseMove offsetDecoder
