@@ -27,12 +27,12 @@ canvasHeight =
 
 canvasHalfWidth : Float
 canvasHalfWidth =
-    400
+    canvasWidth / 2
 
 
 canvasHalfHeight : Float
 canvasHalfHeight =
-    300
+    canvasHeight / 2
 
 
 ballRadius : Float
