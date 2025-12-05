@@ -95,8 +95,8 @@ updateBallById id fn balls =
 
 
 type Msg
-    = MouseDown BallId RawOffset
-    | MouseMove RawOffset
+    = MouseDown BallId Position
+    | MouseMove Position
     | MouseUp
 
 
@@ -127,13 +127,10 @@ init _ =
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
-        MouseDown ballId rawOffset ->
+        MouseDown ballId clickPos ->
             case List.Extra.find (\b -> b.id == ballId) model.balls of
                 Just ball ->
                     let
-                        clickPos =
-                            toSvgCoordinates rawOffset
-
                         offset =
                             { x = clickPos.x - ball.position.x
                             , y = clickPos.y - ball.position.y
@@ -144,13 +141,10 @@ update msg model =
                 Nothing ->
                     ( model, Cmd.none )
 
-        MouseMove rawOffset ->
+        MouseMove mousePos ->
             case model.draggingBall of
                 Just ballId ->
                     let
-                        mousePos =
-                            toSvgCoordinates rawOffset
-
                         newPosition =
                             { x = mousePos.x - model.dragOffset.x
                             , y = mousePos.y - model.dragOffset.y
@@ -189,7 +183,7 @@ view model =
              ]
                 ++ (case model.draggingBall of
                         Just _ ->
-                            [ onMouseMove (Decode.map MouseMove offsetDecoder) ]
+                            [ onMouseMove (Decode.map MouseMove offsetXYToSvgCoordinateDecoder) ]
 
                         Nothing ->
                             []
@@ -209,7 +203,7 @@ viewBall ball =
         , SA.stroke "#3b82f6"
         , SA.strokeWidth "2"
         , SA.class "cursor-pointer"
-        , onMouseDown (Decode.map (MouseDown ball.id) offsetDecoder)
+        , onMouseDown (Decode.map (MouseDown ball.id) offsetXYToSvgCoordinateDecoder)
         ]
         []
 
@@ -221,9 +215,9 @@ toSvgCoordinates offset =
     }
 
 
-offsetDecoder : Decoder RawOffset
-offsetDecoder =
-    Decode.map2 RawOffset
+offsetXYToSvgCoordinateDecoder : Decoder Position
+offsetXYToSvgCoordinateDecoder =
+    Decode.map2 (\offsetX offsetY -> toSvgCoordinates { offsetX = offsetX, offsetY = offsetY })
         (Decode.field "offsetX" Decode.float)
         (Decode.field "offsetY" Decode.float)
 
