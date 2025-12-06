@@ -6,8 +6,8 @@ import Dict exposing (Dict)
 import Html exposing (Html)
 import Html.Events.Extra.Pointer as Pointer
 import Svg exposing (Svg, circle, svg)
-import Svg.Attributes exposing (cx, cy, fill, height, r, viewBox, width)
-import Time
+import Svg.Attributes as SA
+import Time exposing (Posix)
 
 
 
@@ -235,9 +235,9 @@ updateBallPhysics dt gravity groundLevel ball =
 view : Model -> Html Msg
 view model =
     svg
-        [ viewBox ("0 0 " ++ String.fromFloat model.svgWidth ++ " " ++ String.fromFloat model.svgHeight)
-        , width (String.fromFloat model.svgWidth)
-        , height (String.fromFloat model.svgHeight)
+        [ SA.viewBox ("0 0 " ++ String.fromFloat model.svgWidth ++ " " ++ String.fromFloat model.svgHeight)
+        , SA.width (String.fromFloat model.svgWidth)
+        , SA.height (String.fromFloat model.svgHeight)
         , Pointer.onMove
             (\event ->
                 let
@@ -257,10 +257,11 @@ view model =
 renderBall : Ball -> Svg Msg
 renderBall ball =
     circle
-        [ cx (String.fromFloat ball.position.x)
-        , cy (String.fromFloat ball.position.y)
-        , r (String.fromFloat ballRadius)
-        , fill "#666"
+        [ SA.cx (String.fromFloat ball.position.x)
+        , SA.cy (String.fromFloat ball.position.y)
+        , SA.r (String.fromFloat ballRadius)
+        , SA.fill "#666"
+        , SA.class "cursor-pointer"
         , Pointer.onDown
             (\event ->
                 let
@@ -269,7 +270,6 @@ renderBall ball =
                 in
                 PointerDown ball.id x y
             )
-        , Svg.Attributes.style "cursor: pointer"
         ]
         []
 
