@@ -22,6 +22,11 @@ gravity =
     200.0
 
 
+maxDeltaTime : Float
+maxDeltaTime =
+    0.033
+
+
 -- Ball Constants
 
 
@@ -529,7 +534,7 @@ renderBall ball =
 
 subscriptions : Model -> Sub Msg
 subscriptions model =
-    Browser.Events.onAnimationFrameDelta (\millis -> Tick (millis / 1000))
+    Browser.Events.onAnimationFrameDelta (\millis -> Tick (min (millis / 1000) maxDeltaTime))
 
 
 main : Program () Model Msg
