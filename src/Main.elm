@@ -14,6 +14,16 @@ import Time exposing (Posix)
 -- Constants
 
 
+gravity : Float
+gravity =
+    200.0
+
+
+ballMass : Float
+ballMass =
+    1.0
+
+
 ballRadius : Float
 ballRadius =
     15.0
@@ -44,7 +54,6 @@ type alias Ball =
     { id : BallId
     , position : Position
     , velocity : Vector
-    , mass : Float
     }
 
 
@@ -71,7 +80,6 @@ type alias Model =
     , nextBallId : BallId
     , svgWidth : Float
     , svgHeight : Float
-    , gravity : Float
     , dragState : DragState
     }
 
@@ -90,22 +98,18 @@ init _ =
             [ { id = 1
               , position = { x = 200, y = 500 }
               , velocity = { x = 0, y = 0 }
-              , mass = 1.0
               }
             , { id = 2
               , position = { x = 300, y = 480 }
               , velocity = { x = 0, y = 0 }
-              , mass = 1.0
               }
             , { id = 3
               , position = { x = 400, y = 520 }
               , velocity = { x = 0, y = 0 }
-              , mass = 1.0
               }
             , { id = 4
               , position = { x = 350, y = 100 }
               , velocity = { x = 0, y = 0 }
-              , mass = 1.0
               }
             ]
                 |> List.map (\b -> ( b.id, b ))
@@ -120,7 +124,6 @@ init _ =
       , nextBallId = 5
       , svgWidth = 800
       , svgHeight = 600
-      , gravity = 200.0
       , dragState = NotDragging
       }
     , Cmd.none
@@ -193,7 +196,7 @@ onTick dt model =
                             ball
 
                         else
-                            updateBallPhysics dt model.gravity model.svgHeight ball
+                            updateBallPhysics dt model.svgHeight ball
                     )
     in
     { model | balls = updatedBalls }
@@ -209,14 +212,14 @@ getDraggedBallId dragState =
             Just info.ballId
 
 
-updateBallPhysics : Float -> Float -> Float -> Ball -> Ball
-updateBallPhysics dt gravity groundLevel ball =
+updateBallPhysics : Float -> Float -> Ball -> Ball
+updateBallPhysics dt groundLevel ball =
     let
         gravityForce =
-            ball.mass * gravity
+            ballMass * gravity
 
         acceleration =
-            gravityForce / ball.mass
+            gravityForce / ballMass
 
         newVelocity =
             ball.velocity.y + acceleration * dt
