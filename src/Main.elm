@@ -118,26 +118,8 @@ init _ =
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
-        Tick deltaMs ->
-            let
-                dt =
-                    deltaMs / 1000
-
-                draggedBallId =
-                    getDraggedBallId model.dragState
-
-                updatedBalls =
-                    model.balls
-                        |> Dict.map
-                            (\id ball ->
-                                if Just id == draggedBallId then
-                                    ball
-
-                                else
-                                    updateBallPhysics dt model.gravity model.svgHeight ball
-                            )
-            in
-            ( { model | balls = updatedBalls }, Cmd.none )
+        Tick dt ->
+            ( onTick dt model, Cmd.none )
 
         PointerDown ballId x y ->
             case Dict.get ballId model.balls of
@@ -183,6 +165,26 @@ update msg model =
 
         PointerUp ->
             ( { model | dragState = NotDragging }, Cmd.none )
+
+
+onTick : Float -> Model -> Model
+onTick dt model =
+    let
+        draggedBallId =
+            getDraggedBallId model.dragState
+
+        updatedBalls =
+            model.balls
+                |> Dict.map
+                    (\id ball ->
+                        if Just id == draggedBallId then
+                            ball
+
+                        else
+                            updateBallPhysics dt model.gravity model.svgHeight ball
+                    )
+    in
+    { model | balls = updatedBalls }
 
 
 getDraggedBallId : DragState -> Maybe BallId
@@ -276,7 +278,7 @@ renderBall ball =
 
 subscriptions : Model -> Sub Msg
 subscriptions model =
-    Browser.Events.onAnimationFrameDelta Tick
+    Browser.Events.onAnimationFrameDelta (\millis -> Tick (millis / 1000))
 
 
 main : Program () Model Msg
