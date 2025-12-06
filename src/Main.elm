@@ -53,6 +53,11 @@ strandStiffnessFactor =
     50.0
 
 
+strandMaxLength : Float
+strandMaxLength =
+    150.0
+
+
 type alias BallId =
     Int
 
@@ -197,7 +202,8 @@ onTick dt model =
         draggedBallId =
             getDraggedBallId model.dragState
 
-        updatedBalls =
+        -- Step 1: Update physics
+        ballsAfterPhysics =
             model.balls
                 |> Dict.map
                     (\id ball ->
@@ -207,8 +213,94 @@ onTick dt model =
                         else
                             updateBallPhysics dt model.svgHeight model.balls model.strands ball
                     )
+
+        -- Step 2: Enforce strand length constraints
+        ballsAfterConstraints =
+            applyStrandConstraints draggedBallId model.strands ballsAfterPhysics
     in
-    { model | balls = updatedBalls }
+    { model | balls = ballsAfterConstraints }
+
+
+applyStrandConstraints : Maybe BallId -> List Strand -> Dict BallId Ball -> Dict BallId Ball
+applyStrandConstraints draggedBallId strands balls =
+    strands
+        |> List.foldl
+            (\strand currentBalls ->
+                case ( Dict.get strand.ball1 currentBalls, Dict.get strand.ball2 currentBalls ) of
+                    ( Just b1, Just b2 ) ->
+                        let
+                            currentDist =
+                                distanceBetween b1.position b2.position
+                        in
+                        -- Only fix if exceeds max length
+                        if currentDist > strandMaxLength then
+                            let
+                                direction =
+                                    vectorBetween b1.position b2.position
+
+                                unitDir =
+                                    { x = direction.x / currentDist
+                                    , y = direction.y / currentDist
+                                    }
+
+                                -- If b1 is dragged, move b2 to follow
+                                -- If b2 is dragged, move b1 to follow
+                                -- If neither dragged, move both equally
+                                ( updatedB1, updatedB2 ) =
+                                    if Just b1.id == draggedBallId then
+                                        -- b1 dragged, move b2 to maxLength from b1
+                                        let
+                                            newB2Pos =
+                                                { x = b1.position.x + unitDir.x * strandMaxLength
+                                                , y = b1.position.y + unitDir.y * strandMaxLength
+                                                }
+                                        in
+                                        ( b1, { b2 | position = newB2Pos } )
+
+                                    else if Just b2.id == draggedBallId then
+                                        -- b2 dragged, move b1 to maxLength from b2
+                                        let
+                                            newB1Pos =
+                                                { x = b2.position.x - unitDir.x * strandMaxLength
+                                                , y = b2.position.y - unitDir.y * strandMaxLength
+                                                }
+                                        in
+                                        ( { b1 | position = newB1Pos }, b2 )
+
+                                    else
+                                        -- Neither dragged, split difference
+                                        let
+                                            midpoint =
+                                                { x = (b1.position.x + b2.position.x) / 2
+                                                , y = (b1.position.y + b2.position.y) / 2
+                                                }
+
+                                            halfMax =
+                                                strandMaxLength / 2
+
+                                            newB1Pos =
+                                                { x = midpoint.x - unitDir.x * halfMax
+                                                , y = midpoint.y - unitDir.y * halfMax
+                                                }
+
+                                            newB2Pos =
+                                                { x = midpoint.x + unitDir.x * halfMax
+                                                , y = midpoint.y + unitDir.y * halfMax
+                                                }
+                                        in
+                                        ( { b1 | position = newB1Pos }, { b2 | position = newB2Pos } )
+                            in
+                            currentBalls
+                                |> Dict.insert b1.id updatedB1
+                                |> Dict.insert b2.id updatedB2
+
+                        else
+                            currentBalls
+
+                    _ ->
+                        currentBalls
+            )
+            balls
 
 
 getDraggedBallId : DragState -> Maybe BallId
