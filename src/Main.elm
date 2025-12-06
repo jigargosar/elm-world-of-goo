@@ -4,12 +4,16 @@ import Browser
 import Browser.Events
 import Dict exposing (Dict)
 import Html exposing (Html)
+import Html.Events.Extra.Pointer as Pointer
 import Svg exposing (Svg, circle, svg)
 import Svg.Attributes exposing (cx, cy, fill, height, r, viewBox, width)
 import Time
 
 
+
 -- Constants
+
+
 ballRadius : Float
 ballRadius =
     15.0
@@ -44,17 +48,32 @@ type alias Ball =
     }
 
 
+type DragState
+    = NotDragging
+    | Dragging DragInfo
+
+
+type alias DragInfo =
+    { ballId : BallId
+    , offset : Vector
+    }
+
+
 type alias Model =
     { balls : Dict BallId Ball
     , nextBallId : BallId
     , svgWidth : Float
     , svgHeight : Float
     , gravity : Float
+    , dragState : DragState
     }
 
 
 type Msg
     = Tick Float
+    | PointerDown BallId Float Float
+    | PointerMove Float Float
+    | PointerUp
 
 
 init : () -> ( Model, Cmd Msg )
@@ -90,6 +109,7 @@ init _ =
       , svgWidth = 800
       , svgHeight = 600
       , gravity = 200.0
+      , dragState = NotDragging
       }
     , Cmd.none
     )
@@ -103,11 +123,76 @@ update msg model =
                 dt =
                     deltaMs / 1000
 
+                draggedBallId =
+                    getDraggedBallId model.dragState
+
                 updatedBalls =
                     model.balls
-                        |> Dict.map (\_ ball -> updateBallPhysics dt model.gravity model.svgHeight ball)
+                        |> Dict.map
+                            (\id ball ->
+                                if Just id == draggedBallId then
+                                    ball
+
+                                else
+                                    updateBallPhysics dt model.gravity model.svgHeight ball
+                            )
             in
             ( { model | balls = updatedBalls }, Cmd.none )
+
+        PointerDown ballId x y ->
+            case Dict.get ballId model.balls of
+                Nothing ->
+                    ( model, Cmd.none )
+
+                Just ball ->
+                    let
+                        offset =
+                            { x = ball.position.x - x
+                            , y = ball.position.y - y
+                            }
+                    in
+                    ( { model | dragState = Dragging { ballId = ballId, offset = offset } }
+                    , Cmd.none
+                    )
+
+        PointerMove x y ->
+            case model.dragState of
+                NotDragging ->
+                    ( model, Cmd.none )
+
+                Dragging info ->
+                    let
+                        newPosition =
+                            { x = x + info.offset.x
+                            , y = y + info.offset.y
+                            }
+
+                        updatedBalls =
+                            Dict.update info.ballId
+                                (Maybe.map
+                                    (\ball ->
+                                        { ball
+                                            | position = newPosition
+                                            , velocity = { x = 0, y = 0 }
+                                        }
+                                    )
+                                )
+                                model.balls
+                    in
+                    ( { model | balls = updatedBalls }, Cmd.none )
+
+        PointerUp ->
+            ( { model | dragState = NotDragging }, Cmd.none )
+
+
+getDraggedBallId : DragState -> Maybe BallId
+getDraggedBallId dragState =
+    case dragState of
+        NotDragging ->
+            Nothing
+
+        Dragging info ->
+            Just info.ballId
 
 
 updateBallPhysics : Float -> Float -> Float -> Ball -> Ball
@@ -153,6 +238,15 @@ view model =
         [ viewBox ("0 0 " ++ String.fromFloat model.svgWidth ++ " " ++ String.fromFloat model.svgHeight)
         , width (String.fromFloat model.svgWidth)
         , height (String.fromFloat model.svgHeight)
+        , Pointer.onMove
+            (\event ->
+                let
+                    ( x, y ) =
+                        event.pointer.offsetPos
+                in
+                PointerMove x y
+            )
+        , Pointer.onUp (\_ -> PointerUp)
         ]
         (model.balls
             |> Dict.values
@@ -167,6 +261,15 @@ renderBall ball =
         , cy (String.fromFloat ball.position.y)
         , r (String.fromFloat ballRadius)
         , fill "#666"
+        , Pointer.onDown
+            (\event ->
+                let
+                    ( x, y ) =
+                        event.pointer.offsetPos
+                in
+                PointerDown ball.id x y
+            )
+        , Svg.Attributes.style "cursor: pointer"
         ]
         []
 
