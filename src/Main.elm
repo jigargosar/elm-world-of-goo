@@ -120,11 +120,23 @@ init _ =
     let
         initialBalls =
             [ { id = 1
-              , position = { x = 300, y = 300 }
+              , position = { x = 300, y = 500 }
               , velocity = { x = 0, y = 0 }
               }
             , { id = 2
-              , position = { x = 400, y = 300 }
+              , position = { x = 400, y = 500 }
+              , velocity = { x = 0, y = 0 }
+              }
+            , { id = 3
+              , position = { x = 500, y = 500 }
+              , velocity = { x = 0, y = 0 }
+              }
+            , { id = 4
+              , position = { x = 400, y = 400 }
+              , velocity = { x = 0, y = 0 }
+              }
+            , { id = 5
+              , position = { x = 550, y = 300 }
               , velocity = { x = 0, y = 0 }
               }
             ]
@@ -134,8 +146,11 @@ init _ =
     ( { balls = initialBalls
       , strands =
             [ { ball1 = 1, ball2 = 2 }
+            , { ball1 = 2, ball2 = 3 }
+            , { ball1 = 2, ball2 = 4 }
+            , { ball1 = 4, ball2 = 5 }
             ]
-      , nextBallId = 3
+      , nextBallId = 6
       , svgWidth = 800
       , svgHeight = 600
       , dragState = NotDragging
