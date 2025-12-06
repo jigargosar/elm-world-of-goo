@@ -5,7 +5,7 @@ import Browser.Events
 import Dict exposing (Dict)
 import Html exposing (Html)
 import Html.Events.Extra.Pointer as Pointer
-import Svg exposing (Svg, circle, svg)
+import Svg exposing (Svg)
 import Svg.Attributes as SA
 import Time exposing (Posix)
 
@@ -48,6 +48,12 @@ type alias Ball =
     }
 
 
+type alias Strand =
+    { ball1 : BallId
+    , ball2 : BallId
+    }
+
+
 type DragState
     = NotDragging
     | Dragging DragInfo
@@ -61,6 +67,7 @@ type alias DragInfo =
 
 type alias Model =
     { balls : Dict BallId Ball
+    , strands : List Strand
     , nextBallId : BallId
     , svgWidth : Float
     , svgHeight : Float
@@ -105,6 +112,11 @@ init _ =
                 |> Dict.fromList
     in
     ( { balls = initialBalls
+      , strands =
+            [ { ball1 = 1, ball2 = 2 }
+            , { ball1 = 2, ball2 = 3 }
+            , { ball1 = 1, ball2 = 3 }
+            ]
       , nextBallId = 5
       , svgWidth = 800
       , svgHeight = 600
@@ -236,7 +248,7 @@ updateBallPhysics dt gravity groundLevel ball =
 
 view : Model -> Html Msg
 view model =
-    svg
+    Svg.svg
         [ SA.viewBox ("0 0 " ++ String.fromFloat model.svgWidth ++ " " ++ String.fromFloat model.svgHeight)
         , SA.width (String.fromFloat model.svgWidth)
         , SA.height (String.fromFloat model.svgHeight)
@@ -250,15 +262,32 @@ view model =
             )
         , Pointer.onUp (\_ -> PointerUp)
         ]
-        (model.balls
-            |> Dict.values
-            |> List.map renderBall
-        )
+        [ Svg.g [] (List.map (renderStrand model.balls) model.strands)
+        , Svg.g [] (model.balls |> Dict.values |> List.map renderBall)
+        ]
+
+
+renderStrand : Dict BallId Ball -> Strand -> Svg Msg
+renderStrand balls strand =
+    case ( Dict.get strand.ball1 balls, Dict.get strand.ball2 balls ) of
+        ( Just b1, Just b2 ) ->
+            Svg.line
+                [ SA.x1 (String.fromFloat b1.position.x)
+                , SA.y1 (String.fromFloat b1.position.y)
+                , SA.x2 (String.fromFloat b2.position.x)
+                , SA.y2 (String.fromFloat b2.position.y)
+                , SA.stroke "#0f0"
+                , SA.strokeWidth "2"
+                ]
+                []
+
+        _ ->
+            Svg.g [] []
 
 
 renderBall : Ball -> Svg Msg
 renderBall ball =
-    circle
+    Svg.circle
         [ SA.cx (String.fromFloat ball.position.x)
         , SA.cy (String.fromFloat ball.position.y)
         , SA.r (String.fromFloat ballRadius)
