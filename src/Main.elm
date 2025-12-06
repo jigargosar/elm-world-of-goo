@@ -40,6 +40,29 @@ ballDampingFactor =
     0.99
 
 
+-- Strand Constants
+
+
+strandRestLength : Float
+strandRestLength =
+    100.0
+
+
+strandStiffnessFactor : Float
+strandStiffnessFactor =
+    0.5
+
+
+strandBreakLengthMultiplier : Float
+strandBreakLengthMultiplier =
+    2.0
+
+
+strandCompressionFactor : Float
+strandCompressionFactor =
+    0.0
+
+
 type alias BallId =
     Int
 
@@ -202,7 +225,7 @@ onTick dt model =
                             ball
 
                         else
-                            updateBallPhysics dt model.svgHeight ball
+                            updateBallPhysics dt model.svgHeight model.balls model.strands ball
                     )
     in
     { model | balls = updatedBalls }
@@ -218,41 +241,125 @@ getDraggedBallId dragState =
             Just info.ballId
 
 
-updateBallPhysics : Float -> Float -> Ball -> Ball
-updateBallPhysics dt groundLevel ball =
+updateBallPhysics : Float -> Float -> Dict BallId Ball -> List Strand -> Ball -> Ball
+updateBallPhysics dt groundLevel balls strands ball =
     let
         gravityForce =
-            ballMass * gravity
+            { x = 0, y = ballMass * gravity }
+
+        strandForces =
+            calculateStrandForces ball balls strands
+
+        totalForce =
+            addVectors gravityForce strandForces
 
         acceleration =
-            gravityForce / ballMass
+            { x = totalForce.x / ballMass
+            , y = totalForce.y / ballMass
+            }
 
         newVelocity =
-            ball.velocity.y + acceleration * dt
+            { x = ball.velocity.x + acceleration.x * dt
+            , y = ball.velocity.y + acceleration.y * dt
+            }
 
         dampedVelocity =
-            newVelocity * ballDampingFactor
+            { x = newVelocity.x * ballDampingFactor
+            , y = newVelocity.y * ballDampingFactor
+            }
 
-        newY =
-            ball.position.y + dampedVelocity * dt
+        newPosition =
+            { x = ball.position.x + dampedVelocity.x * dt
+            , y = ball.position.y + dampedVelocity.y * dt
+            }
 
         maxY =
             groundLevel - ballRadius
 
         finalY =
-            min newY maxY
+            min newPosition.y maxY
 
-        finalVelocity =
+        finalVelocityY =
             if finalY >= maxY then
                 0
 
             else
-                dampedVelocity
+                dampedVelocity.y
     in
     { ball
-        | position = { x = ball.position.x, y = finalY }
-        , velocity = { x = ball.velocity.x, y = finalVelocity }
+        | position = { x = newPosition.x, y = finalY }
+        , velocity = { x = dampedVelocity.x, y = finalVelocityY }
     }
+
+
+calculateStrandForces : Ball -> Dict BallId Ball -> List Strand -> Vector
+calculateStrandForces ball balls strands =
+    strands
+        |> List.filter (\s -> s.ball1 == ball.id || s.ball2 == ball.id)
+        |> List.filterMap
+            (\strand ->
+                let
+                    otherBallId =
+                        if strand.ball1 == ball.id then
+                            strand.ball2
+
+                        else
+                            strand.ball1
+                in
+                Dict.get otherBallId balls
+                    |> Maybe.map (\otherBall -> calculateStrandForce ball otherBall)
+            )
+        |> List.foldl addVectors { x = 0, y = 0 }
+
+
+calculateStrandForce : Ball -> Ball -> Vector
+calculateStrandForce thisBall otherBall =
+    let
+        delta =
+            { x = otherBall.position.x - thisBall.position.x
+            , y = otherBall.position.y - thisBall.position.y
+            }
+
+        currentLength =
+            vectorMagnitude delta
+
+        extension =
+            currentLength - strandRestLength
+
+        forceMultiplier =
+            if extension > 0 then
+                1.0
+
+            else
+                strandCompressionFactor
+
+        forceMagnitude =
+            strandStiffnessFactor * extension * forceMultiplier
+
+        direction =
+            if currentLength > 0 then
+                { x = delta.x / currentLength
+                , y = delta.y / currentLength
+                }
+
+            else
+                { x = 0, y = 0 }
+    in
+    { x = direction.x * forceMagnitude
+    , y = direction.y * forceMagnitude
+    }
+
+
+addVectors : Vector -> Vector -> Vector
+addVectors v1 v2 =
+    { x = v1.x + v2.x
+    , y = v1.y + v2.y
+    }
+
+
+vectorMagnitude : Vector -> Float
+vectorMagnitude v =
+    sqrt (v.x * v.x + v.y * v.y)
 
 
 view : Model -> Html Msg
