@@ -14,9 +14,15 @@ import Time exposing (Posix)
 -- Constants
 
 
+-- World Constants
+
+
 gravity : Float
 gravity =
     200.0
+
+
+-- Ball Constants
 
 
 ballMass : Float
@@ -29,8 +35,8 @@ ballRadius =
     15.0
 
 
-dampingFactor : Float
-dampingFactor =
+ballDampingFactor : Float
+ballDampingFactor =
     0.99
 
 
@@ -225,7 +231,7 @@ updateBallPhysics dt groundLevel ball =
             ball.velocity.y + acceleration * dt
 
         dampedVelocity =
-            newVelocity * dampingFactor
+            newVelocity * ballDampingFactor
 
         newY =
             ball.position.y + dampedVelocity * dt
