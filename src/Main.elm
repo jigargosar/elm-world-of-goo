@@ -40,6 +40,19 @@ ballDampingFactor =
     0.99
 
 
+-- Strand Constants
+
+
+strandRestLength : Float
+strandRestLength =
+    100.0
+
+
+strandStiffnessFactor : Float
+strandStiffnessFactor =
+    50.0
+
+
 type alias BallId =
     Int
 
@@ -102,19 +115,11 @@ init _ =
     let
         initialBalls =
             [ { id = 1
-              , position = { x = 200, y = 500 }
+              , position = { x = 300, y = 300 }
               , velocity = { x = 0, y = 0 }
               }
             , { id = 2
-              , position = { x = 300, y = 480 }
-              , velocity = { x = 0, y = 0 }
-              }
-            , { id = 3
-              , position = { x = 400, y = 520 }
-              , velocity = { x = 0, y = 0 }
-              }
-            , { id = 4
-              , position = { x = 350, y = 100 }
+              , position = { x = 400, y = 300 }
               , velocity = { x = 0, y = 0 }
               }
             ]
@@ -124,10 +129,8 @@ init _ =
     ( { balls = initialBalls
       , strands =
             [ { ball1 = 1, ball2 = 2 }
-            , { ball1 = 2, ball2 = 3 }
-            , { ball1 = 1, ball2 = 3 }
             ]
-      , nextBallId = 5
+      , nextBallId = 3
       , svgWidth = 800
       , svgHeight = 600
       , dragState = NotDragging
@@ -202,7 +205,7 @@ onTick dt model =
                             ball
 
                         else
-                            updateBallPhysics dt model.svgHeight ball
+                            updateBallPhysics dt model.svgHeight model.balls model.strands ball
                     )
     in
     { model | balls = updatedBalls }
@@ -218,40 +221,143 @@ getDraggedBallId dragState =
             Just info.ballId
 
 
-updateBallPhysics : Float -> Float -> Ball -> Ball
-updateBallPhysics dt groundLevel ball =
+distanceBetween : Position -> Position -> Float
+distanceBetween p1 p2 =
     let
+        dx =
+            p2.x - p1.x
+
+        dy =
+            p2.y - p1.y
+    in
+    sqrt (dx * dx + dy * dy)
+
+
+vectorBetween : Position -> Position -> Vector
+vectorBetween fromPos toPos =
+    { x = toPos.x - fromPos.x
+    , y = toPos.y - fromPos.y
+    }
+
+
+calculateSpringForce : Ball -> Ball -> Vector
+calculateSpringForce thisBall otherBall =
+    let
+        -- Current distance between balls
+        currentLength =
+            distanceBetween thisBall.position otherBall.position
+
+        -- How far from rest length (positive = stretched, negative = compressed)
+        extension =
+            currentLength - strandRestLength
+
+        -- Direction from this ball toward other ball
+        directionToOther =
+            vectorBetween thisBall.position otherBall.position
+
+        -- Normalize to unit vector
+        unitDirection =
+            if currentLength > 0 then
+                { x = directionToOther.x / currentLength
+                , y = directionToOther.y / currentLength
+                }
+            else
+                { x = 0, y = 0 }
+
+        -- Force magnitude: bigger extension = bigger force
+        forceMagnitude =
+            strandStiffnessFactor * extension
+
+        -- If stretched (extension > 0): pull toward other ball (positive force in direction)
+        -- If compressed (extension < 0): push away from other ball (negative force in direction)
+        force =
+            { x = unitDirection.x * forceMagnitude
+            , y = unitDirection.y * forceMagnitude
+            }
+    in
+    force
+
+
+updateBallPhysics : Float -> Float -> Dict BallId Ball -> List Strand -> Ball -> Ball
+updateBallPhysics dt groundLevel balls strands ball =
+    let
+        -- Gravity force (downward)
         gravityForce =
-            ballMass * gravity
+            { x = 0
+            , y = ballMass * gravity
+            }
 
+        -- Spring forces from all connected strands
+        springForces =
+            strands
+                |> List.filter (\s -> s.ball1 == ball.id || s.ball2 == ball.id)
+                |> List.filterMap
+                    (\strand ->
+                        let
+                            otherBallId =
+                                if strand.ball1 == ball.id then
+                                    strand.ball2
+
+                                else
+                                    strand.ball1
+                        in
+                        Dict.get otherBallId balls
+                            |> Maybe.map (\otherBall -> calculateSpringForce ball otherBall)
+                    )
+                |> List.foldl addVectors { x = 0, y = 0 }
+
+        -- Total force
+        totalForce =
+            addVectors gravityForce springForces
+
+        -- Acceleration (F = ma, so a = F/m)
         acceleration =
-            gravityForce / ballMass
+            { x = totalForce.x / ballMass
+            , y = totalForce.y / ballMass
+            }
 
+        -- Update velocity
         newVelocity =
-            ball.velocity.y + acceleration * dt
+            { x = ball.velocity.x + acceleration.x * dt
+            , y = ball.velocity.y + acceleration.y * dt
+            }
 
+        -- Apply damping
         dampedVelocity =
-            newVelocity * ballDampingFactor
+            { x = newVelocity.x * ballDampingFactor
+            , y = newVelocity.y * ballDampingFactor
+            }
 
-        newY =
-            ball.position.y + dampedVelocity * dt
+        -- Update position
+        newPosition =
+            { x = ball.position.x + dampedVelocity.x * dt
+            , y = ball.position.y + dampedVelocity.y * dt
+            }
 
+        -- Ground collision (Y-axis only)
         maxY =
             groundLevel - ballRadius
 
         finalY =
-            min newY maxY
+            min newPosition.y maxY
 
-        finalVelocity =
+        finalVelocityY =
             if finalY >= maxY then
                 0
 
             else
-                dampedVelocity
+                dampedVelocity.y
     in
     { ball
-        | position = { x = ball.position.x, y = finalY }
-        , velocity = { x = ball.velocity.x, y = finalVelocity }
+        | position = { x = newPosition.x, y = finalY }
+        , velocity = { x = dampedVelocity.x, y = finalVelocityY }
+    }
+
+
+addVectors : Vector -> Vector -> Vector
+addVectors v1 v2 =
+    { x = v1.x + v2.x
+    , y = v1.y + v2.y
     }
 
 
