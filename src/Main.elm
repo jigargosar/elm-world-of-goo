@@ -9,6 +9,17 @@ import Svg.Attributes exposing (cx, cy, fill, height, r, viewBox, width)
 import Time
 
 
+-- Constants
+ballRadius : Float
+ballRadius =
+    15.0
+
+
+dampingFactor : Float
+dampingFactor =
+    0.99
+
+
 type alias BallId =
     Int
 
@@ -43,7 +54,7 @@ type alias Model =
 
 
 type Msg
-    = Tick Time.Posix
+    = Tick Float
 
 
 init : () -> ( Model, Cmd Msg )
@@ -87,10 +98,10 @@ init _ =
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
-        Tick _ ->
+        Tick deltaMs ->
             let
                 dt =
-                    1 / 60
+                    deltaMs / 1000
 
                 updatedBalls =
                     model.balls
@@ -102,9 +113,6 @@ update msg model =
 updateBallPhysics : Float -> Float -> Float -> Ball -> Ball
 updateBallPhysics dt gravity groundLevel ball =
     let
-        ballRadius =
-            15.0
-
         gravityForce =
             ball.mass * gravity
 
@@ -115,7 +123,7 @@ updateBallPhysics dt gravity groundLevel ball =
             ball.velocity.y + acceleration * dt
 
         dampedVelocity =
-            newVelocity * 0.99
+            newVelocity * dampingFactor
 
         newY =
             ball.position.y + dampedVelocity * dt
@@ -157,7 +165,7 @@ renderBall ball =
     circle
         [ cx (String.fromFloat ball.position.x)
         , cy (String.fromFloat ball.position.y)
-        , r "15"
+        , r (String.fromFloat ballRadius)
         , fill "#666"
         ]
         []
@@ -165,7 +173,7 @@ renderBall ball =
 
 subscriptions : Model -> Sub Msg
 subscriptions model =
-    Browser.Events.onAnimationFrame Tick
+    Browser.Events.onAnimationFrameDelta Tick
 
 
 main : Program () Model Msg
