@@ -1,111 +1,40 @@
 module Main exposing (main)
 
 import Browser
-import Browser.Events
-import Html exposing (Attribute, Html, div)
-import Html.Attributes exposing (class)
-import Html.Events
-import Json.Decode as Decode exposing (Decoder)
-import List.Extra
-import Svg exposing (Attribute, Svg)
-import Svg.Attributes as SA
-
-
-
--- CONSTANTS
-
-
-canvasWidth : Float
-canvasWidth =
-    800
-
-
-canvasHeight : Float
-canvasHeight =
-    600
-
-
-canvasHalfWidth : Float
-canvasHalfWidth =
-    canvasWidth / 2
-
-
-canvasHalfHeight : Float
-canvasHalfHeight =
-    canvasHeight / 2
-
-
-ballRadius : Float
-ballRadius =
-    30
-
-
-canvasViewBox : String
-canvasViewBox =
-    [ -canvasHalfWidth, -canvasHalfHeight, canvasWidth, canvasHeight ]
-        |> List.map String.fromFloat
-        |> String.join " "
-
-
-
--- TYPES
-
-
-type alias Flags =
-    {}
-
-
-type alias Position =
-    { x : Float
-    , y : Float
-    }
-
-
-type alias RawOffset =
-    { offsetX : Float
-    , offsetY : Float
-    }
-
-
-type alias BallId =
-    Int
-
-
-type alias Ball =
-    { id : BallId
-    , position : Position
-    }
-
-
-setBallPosition : Position -> Ball -> Ball
-setBallPosition position ball =
-    { ball | position = position }
-
-
-type alias DraggingState =
-    { ballId : BallId
-    , dragOffset : Position
-    }
+import Html exposing (Html, div, text)
 
 
 type alias Model =
-    { balls : List Ball
-    , draggingState : Maybe DraggingState
-    }
-
-
-updateBallById : BallId -> (Ball -> Ball) -> List Ball -> List Ball
-updateBallById id fn balls =
-    List.Extra.updateIf (\ball -> ball.id == id) fn balls
+    {}
 
 
 type Msg
-    = MouseDown BallId Position
-    | MouseMove Position
-    | MouseUp
+    = NoOp
 
 
-main : Program Flags Model Msg
+init : () -> ( Model, Cmd Msg )
+init _ =
+    ( {}, Cmd.none )
+
+
+update : Msg -> Model -> ( Model, Cmd Msg )
+update msg model =
+    case msg of
+        NoOp ->
+            ( model, Cmd.none )
+
+
+view : Model -> Html Msg
+view model =
+    div [] [ text "Hello, Elm!" ]
+
+
+subscriptions : Model -> Sub Msg
+subscriptions model =
+    Sub.none
+
+
+main : Program () Model Msg
 main =
     Browser.element
         { init = init
@@ -113,127 +42,3 @@ main =
         , update = update
         , subscriptions = subscriptions
         }
-
-
-init : Flags -> ( Model, Cmd Msg )
-init _ =
-    ( { balls =
-            [ { id = 1, position = { x = -100, y = -100 } }
-            , { id = 2, position = { x = 100, y = -100 } }
-            , { id = 3, position = { x = 0, y = 100 } }
-            ]
-      , draggingState = Nothing
-      }
-    , Cmd.none
-    )
-
-
-update : Msg -> Model -> ( Model, Cmd Msg )
-update msg model =
-    case msg of
-        MouseDown ballId clickPos ->
-            case List.Extra.find (\b -> b.id == ballId) model.balls of
-                Just ball ->
-                    let
-                        offset =
-                            { x = clickPos.x - ball.position.x
-                            , y = clickPos.y - ball.position.y
-                            }
-                    in
-                    ( { model | draggingState = Just { ballId = ballId, dragOffset = offset } }, Cmd.none )
-
-                Nothing ->
-                    ( model, Cmd.none )
-
-        MouseMove mousePos ->
-            case model.draggingState of
-                Just { ballId, dragOffset } ->
-                    let
-                        newPosition =
-                            { x = mousePos.x - dragOffset.x
-                            , y = mousePos.y - dragOffset.y
-                            }
-
-                        updatedBalls =
-                            updateBallById ballId (setBallPosition newPosition) model.balls
-                    in
-                    ( { model | balls = updatedBalls }, Cmd.none )
-
-                Nothing ->
-                    ( model, Cmd.none )
-
-        MouseUp ->
-            ( { model | draggingState = Nothing }, Cmd.none )
-
-
-subscriptions : Model -> Sub Msg
-subscriptions model =
-    case model.draggingState of
-        Just _ ->
-            Browser.Events.onMouseUp (Decode.succeed MouseUp)
-
-        Nothing ->
-            Sub.none
-
-
-view : Model -> Html Msg
-view model =
-    div [ class "w-full h-screen flex items-center justify-center" ]
-        [ Svg.svg
-            [ SA.width (String.fromFloat canvasWidth)
-            , SA.height (String.fromFloat canvasHeight)
-            , SA.viewBox canvasViewBox
-            , SA.class "border border-gray-700 bg-gray-800"
-            , case model.draggingState of
-                  Just _ ->
-                      onMouseMove (Decode.map MouseMove offsetXYToSvgCoordinateDecoder)
-
-                  Nothing ->
-                      noAttr
-            ]
-            (List.map viewBall model.balls)
-        ]
-
-
-viewBall : Ball -> Svg Msg
-viewBall ball =
-    Svg.circle
-        [ SA.cx (String.fromFloat ball.position.x)
-        , SA.cy (String.fromFloat ball.position.y)
-        , SA.r (String.fromFloat ballRadius)
-        , SA.fill "#60a5fa"
-        , SA.stroke "#3b82f6"
-        , SA.strokeWidth "2"
-        , SA.class "cursor-pointer"
-        , onMouseDown (Decode.map (MouseDown ball.id) offsetXYToSvgCoordinateDecoder)
-        ]
-        []
-
-
-toSvgCoordinates : Float -> Float -> Position
-toSvgCoordinates offsetX offsetY =
-    { x = offsetX - canvasHalfWidth
-    , y = offsetY - canvasHalfHeight
-    }
-
-
-offsetXYToSvgCoordinateDecoder : Decoder Position
-offsetXYToSvgCoordinateDecoder =
-    Decode.map2 toSvgCoordinates
-        (Decode.field "offsetX" Decode.float)
-        (Decode.field "offsetY" Decode.float)
-
-
-onMouseDown : Decoder msg -> Attribute msg
-onMouseDown decoder =
-    Html.Events.on "mousedown" decoder
-
-
-onMouseMove : Decoder msg -> Attribute msg
-onMouseMove decoder =
-    Html.Events.on "mousemove" decoder
-
-
-noAttr : Attribute msg
-noAttr =
-    class ""
